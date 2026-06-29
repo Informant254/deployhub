@@ -1,0 +1,23 @@
+version: '3.8'
+
+services:
+  deployhub:
+    build: .
+    container_name: deployhub
+    ports:
+      - "80:80"
+      - "443:443"
+      - "8000:8000"
+    volumes:
+      - /var/deployhub:/var/deployhub
+      - /var/log/deployhub:/var/log/deployhub
+      - /etc/deployhub:/etc/deployhub
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - DEPLOYMENTS_DIR=/var/deployhub/deployments
+      - PROJECTS_DIR=/var/deployhub/projects
+      - DOMAIN_BASE=localhost
+      - SERVER_IP=localhost
+      - GITHUB_WEBHOOK_SECRET=
+    restart: always
+    network_mode: host

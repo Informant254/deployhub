@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DeployHub - Deployment Dashboard</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background: #0a0a0a; color: #e0e0e0; min-height: 100vh; }
+        .header { background: #111; border-bottom: 1px solid #222; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; }
+        .header h1 { font-size: 20px; color: #fff; }
+        .header h1 span { color: #22c55e; }
+        .status-badge { padding: 4px 12px; border-radius: 12px; font-size: 12px; font-weight: 600; }
+        .status-live { background: #166534; color: #22c55e; }
+        .status-building { background: #854d0e; color: #eab308; }
+        .status-failed { background: #7f1d1d; color: #ef4444; }
+        .status-pending { background: #1e3a5f; color: #60a5fa; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+        .deploy-form { background: #111; border: 1px solid #222; border-radius: 12px; padding: 24px; margin-bottom: 24px; }
+        .deploy-form h2 { font-size: 16px; margin-bottom: 16px; color: #fff; }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .form-group { display: flex; flex-direction: column; gap: 6px; }
+        .form-group label { font-size: 13px; color: #888; }
+        .form-group input, .form-group select { background: #0a0a0a; border: 1px solid #333; border-radius: 8px; padding: 10px 12px; color: #fff; font-size: 14px; outline: none; }
+        .form-group input:focus, .form-group select:focus { border-color: #22c55e; }
+        .btn { padding: 10px 20px; border-radius: 8px; border: none; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+        .btn-primary { background: #22c55e; color: #000; }
+        .btn-primary:hover { background: #16a34a; }
+        .btn-danger { background: #7f1d1d; color: #ef4444; }
+        .btn-danger:hover { background: #991b1b; }
+        .btn-sm { padding: 6px 12px; font-size: 12px; }
+        .projects-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 16px; }
+        .project-card { background: #111; border: 1px solid #222; border-radius: 12px; padding: 20px; transition: border-color 0.2s; }
+        .project-card:hover { border-color: #333; }
+        .project-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .project-name { font-size: 16px; font-weight: 600; color: #fff; }
+        .project-url { font-size: 13px; color: #22c55e; text-decoration: none; }
+        .project-url:hover { text-decoration: underline; }
+        .project-meta { font-size: 13px; color: #666; margin-bottom: 12px; }
+        .project-actions { display: flex; gap: 8px; }
+        .logs-container { background: #0a0a0a; border: 1px solid #222; border-radius: 8px; padding: 16px; margin-top: 12px; max-height: 200px; overflow-y: auto; font-family: 'Fira Code', monospace; font-size: 12px; line-height: 1.6; }
+        .log-line { color: #888; }
+        .log-line.error { color: #ef4444; }
+        .log-line.success { color: #22c55e; }
+        .empty-state { text-align: center; padding: 60px 20px; color: #666; }
+        .empty-state h3 { font-size: 18px; margin-bottom: 8px; color: #888; }
+        .stats-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+        .stat-card { background: #111; border: 1px solid #222; border-radius: 12px; padding: 16px; text-align: center; }
+        .stat-value { font-size: 28px; font-weight: 700; color: #fff; }
+        .stat-label { font-size: 13px; color: #666; margin-top: 4px; }
+        .deploy-id { font-family: monospace; font-size: 12px; color: #666; }
+        .commit-info { font-size: 12px; color: #888; margin-top: 8px; padding: 8px; background: #0a0a0a; border-radius: 6px; }
+        .commit-sha { font-family: monospace; color: #22c55e; }
+        .commit-msg { color: #ccc; }
+        @media (max-width: 768px) {
+            .form-grid { grid-template-columns: 1fr; }
+            .stats-bar { grid-template-columns: repeat(2, 1fr); }
+            .projects-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1><span>Deploy</span>Hub</h1>
+        <div>
+            <span class="status-badge status-live">Self-Hosted</span>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="stats-bar">
+            <div class="stat-card">
+                <div class="stat-value" id="total-projects">0</div>
+                <div class="stat-label">Projects</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="total-deploys">0</div>
+                <div class="stat-label">Deploys</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="live-services">0</div>
+                <div class="stat-label">Live</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="failed-deploys">0</div>
+                <div class="stat-label">Failed</div>
+            </div>
+        </div>
+
+        <div class="deploy-form">
+            <h2>New Deployment</h2>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>Project Name</label>
+                    <input type="text" id="project-name" placeholder="my-app">
+                </div>
+                <div class="form-group">
+                    <label>Git Repository URL</label>
+                    <input type="text" id="repo-url" placeholder="https://github.com/user/repo.git">
+                </div>
+                <div class="form-group">
+                    <label>Branch</label>
+                    <input type="text" id="branch" value="main">
+                </div>
+                <div class="form-group">
+                    <label>Framework</label>
+                    <select id="framework">
+                        <option value="nextjs">Next.js</option>
+                        <option value="fastapi">FastAPI (Python)</option>
+                        <option value="static">Static HTML</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Build Command</label>
+                    <input type="text" id="build-command" placeholder="npm run build">
+                </div>
+                <div class="form-group">
+                    <label>Port</label>
+                    <input type="number" id="port" value="3000">
+                </div>
+            </div>
+            <div style="margin-top: 16px;">
+                <button class="btn btn-primary" onclick="deploy()">Deploy</button>
+            </div>
+        </div>
+
+        <h2 style="margin-bottom: 16px; font-size: 18px;">Deployments</h2>
+        <div id="projects-container" class="projects-grid">
+            <div class="empty-state">
+                <h3>No deployments yet</h3>
+                <p>Deploy your first project above</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API = window.location.origin + '/api';
+
+        async function deploy() {
+            const data = {
+                project_name: document.getElementById('project-name').value,
+                repo_url: document.getElementById('repo-url').value,
+                branch: document.getElementById('branch').value,
+                framework: document.getElementById('framework').value,
+                build_command: document.getElementById('build-command').value || (document.getElementById('framework').value === 'nextjs' ? 'npm run build' : 'pip install -e .'),
+                port: parseInt(document.getElementById('port').value) || 3000,
+            };
+
+            if (!data.project_name || !data.repo_url) {
+                alert('Project name and repo URL are required');
+                return;
+            }
+
+            try {
+                const res = await fetch(`${API}/deploy`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data),
+                });
+                const result = await res.json();
+                alert(`Deployment started! ID: ${result.deploy_id}`);
+                loadProjects();
+                pollDeploy(result.deploy_id);
+            } catch (e) {
+                alert('Deploy failed: ' + e.message);
+            }
+        }
+
+        async function pollDeploy(deployId) {
+            const interval = setInterval(async () => {
+                try {
+                    const res = await fetch(`${API}/deploy/${deployId}`);
+                    const deploy = await res.json();
+                    if (deploy.status === 'live' || deploy.status === 'failed') {
+                        clearInterval(interval);
+                        loadProjects();
+                    }
+                } catch (e) {
+                    clearInterval(interval);
+                }
+            }, 3000);
+        }
+
+        async function loadProjects() {
+            try {
+                const res = await fetch(`${API}/projects`);
+                const data = await res.json();
+                const container = document.getElementById('projects-container');
+
+                if (data.projects.length === 0) {
+                    container.innerHTML = '<div class="empty-state"><h3>No deployments yet</h3><p>Deploy your first project above</p></div>';
+                    return;
+                }
+
+                container.innerHTML = data.projects.map(p => `
+                    <div class="project-card">
+                        <div class="project-header">
+                            <span class="project-name">${p.name}</span>
+                            <span class="status-badge status-live">Running</span>
+                        </div>
+                        <div class="project-meta">
+                            ${p.repo_url} • ${p.branch} • Port ${p.port}
+                        </div>
+                        ${p.url ? `<a class="project-url" href="${p.url}" target="_blank">${p.url}</a>` : ''}
+                        <div class="project-actions" style="margin-top: 12px;">
+                            <button class="btn btn-danger btn-sm" onclick="deleteProject('${p.name}')">Delete</button>
+                        </div>
+                    </div>
+                `).join('');
+
+                document.getElementById('total-projects').textContent = data.projects.length;
+                document.getElementById('live-services').textContent = data.projects.length;
+            } catch (e) {
+                console.error('Failed to load projects:', e);
+            }
+        }
+
+        async function deleteProject(name) {
+            if (!confirm(`Delete ${name}?`)) return;
+            await fetch(`${API}/projects/${name}`, { method: 'DELETE' });
+            loadProjects();
+        }
+
+        loadProjects();
+        setInterval(loadProjects, 10000);
+    </script>
+</body>
+</html>
